@@ -89,7 +89,7 @@ fn boot_prod() -> Prod {
     let asset_mint = snap
         .accounts
         .iter()
-        .filter(|a| a.1 == RLP_PROGRAM && (a.2.len() == AssetView::LEN || a.2.len() == AssetView::LEN_LEGACY))
+        .filter(|a| a.1 == RLP_PROGRAM && a.2.len() == AssetView::LEN)
         .map(|a| AssetView::from_bytes(&a.2).unwrap())
         .find(|v| pv.has_asset(v.index()))
         .map(|v| Pubkey::new_from_array(v.mint()))

@@ -270,16 +270,20 @@ mod tests {
         b[376..378].copy_from_slice(&swap_fee_bps.to_le_bytes());
         b
     }
-    // Asset, legacy layout (108 B): disc + bump@8 + index@9 + mint@10 + oracle tag@42 (0 =
-    // Pyth) + key@43 + feed_id@75 + access_level@107.
+    // Asset (266 B): disc + bump@8 + index@9 + mint@10 + legs[3] x 73 B@42 + leg_count@261 +
+    // max_composed_confidence_bps@262 + flags@264 + access_level@265. One Pyth leg: oracle@+0 +
+    // feed_id@+32 + max_staleness u32@+64 (0 = default) + inverse@+68 + provider@+69 (2 = Pyth).
     fn asset_buf(index: u8, mint: &Pubkey, oracle: &Pubkey, private: bool) -> Vec<u8> {
-        let mut b = vec![0u8; 108];
+        let mut b = vec![0u8; 266];
         b[0..8].copy_from_slice(&disc::ASSET);
         b[9] = index;
         b[10..42].copy_from_slice(mint.as_ref());
-        b[43..75].copy_from_slice(oracle.as_ref());
-        b[75..107].copy_from_slice(oracle.as_ref()); // feed_id == oracle key, matched below
-        b[107] = private as u8;
+        b[42..74].copy_from_slice(oracle.as_ref());
+        b[74..106].copy_from_slice(oracle.as_ref()); // feed_id == oracle key, matched below
+        b[111] = 2;
+        b[261] = 1;
+        b[264] = 1; // FLAG_CHAIN_RESOLVED
+        b[265] = private as u8;
         b
     }
     fn mint_buf(supply: u64, decimals: u8) -> Vec<u8> {
