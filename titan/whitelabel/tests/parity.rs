@@ -6,8 +6,8 @@
 //!
 //! Two DUMPED mainnet programs over mainnet snapshots, both committed under
 //! `tests/fixtures` (see `SOURCES.md`):
-//! - `proxy_prod.so` with a prod market over a 98 B Pyth asset (10-account
-//!   wrap/unwrap, staleness by posted slot);
+//! - `proxy_prod.so` with a prod market over a 259 B leg-chain asset (staleness
+//!   by publish time, 80 s default bound);
 //! - `proxy_staging.so` with a staging market over a 259 B two-leg asset (an
 //!   extra-oracle tail, staleness by publish time on the second leg).
 //!
@@ -159,11 +159,12 @@ async fn edges(fx: &mut Fx, stale: Clock, expected_log: &str) {
     assert!(logs.iter().any(|l| l.contains(expected_log)), "{logs:?}");
 }
 
-/// Prod: staleness is 200 slots from the POSTED slot; `ProxyError::StaleOracle` is variant 13.
+/// Prod: the leg stores no bound, so the 80 s default publish-age bound gates the chain;
+/// `ProxyError::StaleOracle` is variant 13.
 #[tokio::test(flavor = "current_thread")]
 async fn prod_edges_agree_with_the_program() {
     let mut fx = boot("proxy_prod", PROXY_PROGRAM);
-    let stale = Clock { slot: fx.clock.slot + 200, ..fx.clock.clone() };
+    let stale = Clock { unix_timestamp: fx.clock.unix_timestamp + 81, ..fx.clock.clone() };
     edges(&mut fx, stale, "custom program error: 0xd").await;
 }
 

@@ -255,7 +255,7 @@ mod tests {
         b[108] = 1;
         b
     }
-    // Pyth PriceUpdateV2 (134 B), Full, feed_id == the account key, conf 0.1%, posted 30 slots ago.
+    // Pyth PriceUpdateV2 (134 B), Full, feed_id == the account key, conf 0.1%, posted 30 s and 30 slots ago.
     fn pyth_buf(key: &Pubkey, price: i64, exponent: i32) -> Vec<u8> {
         let mut b = vec![0u8; 134];
         b[0..8].copy_from_slice(&[34, 241, 35, 99, 157, 126, 244, 205]);
@@ -363,7 +363,8 @@ mod tests {
         let (proxy_state, accounts) = genesis(pk(7), true);
         let stablecoin = accounts[2].0;
         let v = loaded(proxy_state, accounts).unwrap();
-        // Posted 30 slots before NOW; the prod build's window is 200 slots.
-        assert!(v.quote(stablecoin, 1_000_000, Now { slot: NOW.slot + 200, ..NOW }).unwrap().is_none());
+        // Published 30 s before NOW; the leg stores no bound, so the 80 s default applies.
+        assert!(v.quote(stablecoin, 1_000_000, Now { unix_timestamp: NOW.unix_timestamp + 50, ..NOW }).unwrap().is_some());
+        assert!(v.quote(stablecoin, 1_000_000, Now { unix_timestamp: NOW.unix_timestamp + 51, ..NOW }).unwrap().is_none());
     }
 }

@@ -127,12 +127,12 @@ async fn jupiter_quote_equals_core_venue() {
     }
 }
 
-/// would_revert edge: a stale oracle (200 slots past the posted slot) maps to
+/// would_revert edge: a stale oracle (publish time past the 80 s default bound) maps to
 /// no-route, so the Jupiter adapter returns `Err` (no route, not a bad route).
 #[tokio::test(flavor = "current_thread")]
 async fn jupiter_quote_errs_on_would_revert() {
     let mut fx = build_fixture();
-    fx.clock.slot += 200;
+    fx.clock.unix_timestamp += 81;
     let (amm, _clock) = setup(&fx);
     let r = amm.quote(&QuoteParams { amount: 1_000_000, input_mint: fx.stablecoin_mint, output_mint: fx.branded_mint, swap_mode: SwapMode::ExactIn });
     assert!(r.is_err(), "a stale oracle must surface as Err, not a bad route");
