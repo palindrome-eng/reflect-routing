@@ -2466,7 +2466,8 @@ dependencies = [
 [[package]]
 name = "reflect-sdk"
 version = "2.1.0"
-source = "git+https://github.com/palindrome-eng/reflect-sdk?tag=v2.1.0#161ca20a21bbcef4d0a2e47af7903da471d67f18"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "112c8d56b805f39ef60a1810a9a2034a47815d30c010e1d402e6b321a2998cbc"
 dependencies = [
  "anchor-lang",
  "solana-account",
