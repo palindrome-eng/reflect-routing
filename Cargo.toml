@@ -7,6 +7,6 @@ resolver = "2"
 # whitelabel -> trancher; the aggregator axis grows jupiter -> titan -> next.
 members = ["core", "jupiter/*", "titan/*"]
 
-# The one place the public SDK is pinned; every cell inherits it.
+# Local path override until reflect-sdk v3.0.0 is published after Stage 3 verification.
 [workspace.dependencies]
-reflect-sdk = "=2.2.0"
+reflect-sdk = { path = "../reflect-sdk/sdk" }

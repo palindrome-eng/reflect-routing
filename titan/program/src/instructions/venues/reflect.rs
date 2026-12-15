@@ -14,6 +14,7 @@ use anchor_lang::solana_program::instruction::Instruction;
 use reflect_sdk::rlp::LiquidityPoolView;
 use reflect_sdk::strategy::ix::{mint_index_data, mint_lending_data, redeem_index_data, redeem_lending_data, swap_index_data};
 use reflect_sdk::strategy::{IndexRoute, TokenInput};
+use reflect_sdk::trancher::ix::{rebalance_tier_taker_data, tier_deposit_data};
 use reflect_sdk::{BuiltInstruction, InsurancePool, Now, Strategy, Whitelabel};
 
 use crate::error::TemplateError;
@@ -26,6 +27,8 @@ pub const RLP_STAGING_PROGRAM: Pubkey = pubkey!("GSEYK2FtDLywAoxn2mioXCft9FWH6Zn
 pub const PROXY_STAGING_PROGRAM: Pubkey = pubkey!("HvX27r2MoKn6oakkmcAgMo5ZFhheGKQ5Ht2KL3sk5ANM");
 pub const RLP_PROGRAMS: [Pubkey; 2] = [reflect_sdk::rlp::ids::RLP_PROGRAM, RLP_STAGING_PROGRAM];
 pub const PROXY_PROGRAMS: [Pubkey; 2] = [reflect_sdk::proxy::ids::PROXY_PROGRAM, PROXY_STAGING_PROGRAM];
+/// Trancher dev/test program ID (`programs/trancher/src/lib.rs`) pending mainnet deployment.
+pub const TRANCHER_PROGRAMS: [Pubkey; 1] = [pubkey!("7S3orAkhV8h5yCt5ggBgsaLeureVQ3KU3iujLqdtzH4D")];
 
 /// Named-meta position of the account each SDK loader is keyed on, per instruction family
 /// (`reflect_sdk::{strategy, rlp, proxy}::ix` meta order). `tests/venue_parity.rs` proves them.
@@ -65,6 +68,7 @@ pub fn build(venue: &Venue, leg: &Leg, infos: &[AccountInfo]) -> Result<BuiltIns
         Venue::ReflectLending { .. } | Venue::ReflectBonds { .. } => &REFLECT_PROGRAMS,
         Venue::ReflectRlp { .. } => &RLP_PROGRAMS,
         Venue::ReflectWhitelabel { .. } => &PROXY_PROGRAMS,
+        Venue::ReflectTrancherDeposit { .. } | Venue::ReflectTrancherTaker { .. } => &TRANCHER_PROGRAMS,
         Venue::RaydiumAmm => return err!(TemplateError::InvalidSwapInput),
     };
     // Pinned before any leg byte is read: an unknown program never gets its accounts decoded.
@@ -124,6 +128,12 @@ pub fn build(venue: &Venue, leg: &Leg, infos: &[AccountInfo]) -> Result<BuiltIns
             } else {
                 w.unwrap(user, leg.amount, CPI_SLIPPAGE_BPS, now)?.1
             }
+        },
+        Venue::ReflectTrancherDeposit { tier_number, .. } => {
+            forwarded(program_id, leg, infos, tier_deposit_data(*tier_number, leg.amount, CPI_MIN_OUT, 0, None))
+        },
+        Venue::ReflectTrancherTaker { tier_number, source, destination, block_len, .. } => {
+            forwarded(program_id, leg, infos, rebalance_tier_taker_data(*tier_number, *source, *destination, leg.amount, CPI_MIN_OUT, *block_len))
         },
         Venue::RaydiumAmm => return err!(TemplateError::InvalidSwapInput),
     };

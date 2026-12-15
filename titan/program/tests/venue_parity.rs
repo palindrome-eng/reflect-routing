@@ -20,6 +20,11 @@ fn venue_enum_matches_route_builder() {
         (Venue::ReflectBonds { min_out: u64::MAX }, RouteVenue::ReflectBonds { min_out: u64::MAX }),
         (Venue::ReflectRlp { min_out: 7 }, RouteVenue::ReflectRlp { min_out: 7 }),
         (Venue::ReflectWhitelabel { min_out: 0 }, RouteVenue::ReflectWhitelabel { min_out: 0 }),
+        (Venue::ReflectTrancherDeposit { tier_number: 2, min_out: 123 }, RouteVenue::ReflectTrancherDeposit { tier_number: 2, min_out: 123 }),
+        (
+            Venue::ReflectTrancherTaker { tier_number: 1, source: 1, destination: 0, block_len: 14, min_out: 999 },
+            RouteVenue::ReflectTrancherTaker { tier_number: 1, source: 1, destination: 0, block_len: 14, min_out: 999 },
+        ),
     ];
     for (program, builder) in cases {
         assert_eq!(program.try_to_vec().unwrap(), builder.to_borsh_bytes());

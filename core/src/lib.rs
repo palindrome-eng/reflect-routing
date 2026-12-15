@@ -5,6 +5,7 @@
 
 mod bonds;
 mod rlp;
+mod trancher;
 mod whitelabel;
 
 use std::borrow::Cow;
@@ -21,6 +22,7 @@ use reflect_sdk::strategy::{lending_discovery_keys, pda, FetchedAccount, Lending
 pub use bonds::BondVenue;
 pub use reflect_sdk::strategy::{IndexMints, IndexRoute, MintInfo};
 pub use rlp::{RlpRoute, RlpVenue};
+pub use trancher::{TrancherRoute, TrancherVenue};
 pub use whitelabel::{WhitelabelRoute, WhitelabelVenue};
 
 /// A product core settled at one clock, kept by a venue between quotes. A quote at that clock

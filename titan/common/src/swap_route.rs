@@ -37,6 +37,8 @@ pub enum Venue {
     ReflectBonds { min_out: u64 },
     ReflectRlp { min_out: u64 },
     ReflectWhitelabel { min_out: u64 },
+    ReflectTrancherDeposit { tier_number: u8, min_out: u64 },
+    ReflectTrancherTaker { tier_number: u8, source: u8, destination: u8, block_len: u8, min_out: u64 },
 }
 
 impl Venue {
@@ -92,8 +94,29 @@ pub fn build_swap_leg(
 ) -> Result<(SwapSpecInputV2, Vec<AccountMeta>), TradingVenueError> {
     let swap_ix = venue.generate_swap_instruction(request.clone(), titan_pda)?;
     let accounts = assemble_leg_accounts(&swap_ix, titan_pda, venue.program_id());
-    let spec = SwapSpecInputV2 { venue: protocol_to_venue(venue, request, min_out)?, from, to, weight_nanos, n_accounts: accounts.len() as u8 };
+    let route_venue = if venue.protocol() == PoolProtocol::ReflectTrancher {
+        if request.swap_type != SwapType::ExactIn {
+            return Err(TradingVenueError::ExactOutNotSupported);
+        }
+        decode_trancher_venue(&swap_ix.data, min_out)?
+    } else {
+        protocol_to_venue(venue, request, min_out)?
+    };
+    let spec = SwapSpecInputV2 { venue: route_venue, from, to, weight_nanos, n_accounts: accounts.len() as u8 };
     Ok((spec, accounts))
+}
+
+/// Extract the trancher route variant directly from the instruction bytes built by
+/// `generate_swap_instruction` (`disc 21` = `TierDeposit`, `disc 31` mode `2` = `RebalanceTier` Taker),
+/// keeping the upstream `TradingVenue` trait untouched.
+fn decode_trancher_venue(data: &[u8], min_out: u64) -> Result<Venue, TradingVenueError> {
+    match data.first().copied() {
+        Some(21) if data.len() >= 2 => Ok(Venue::ReflectTrancherDeposit { tier_number: data[1], min_out }),
+        Some(31) if data.len() >= 14 && data[13] == 2 => {
+            Ok(Venue::ReflectTrancherTaker { tier_number: data[1], source: data[2], destination: data[3], block_len: data[12], min_out })
+        },
+        _ => Err(TradingVenueError::AmmMethodError("unrecognised trancher instruction data".into())),
+    }
 }
 
 fn assemble_leg_accounts(swap_ix: &Instruction, titan_pda: Pubkey, venue_program_id: Pubkey) -> Vec<AccountMeta> {

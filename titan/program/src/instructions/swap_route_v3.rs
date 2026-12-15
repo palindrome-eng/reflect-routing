@@ -271,7 +271,12 @@ fn perform_cpi_swap<'info>(leg: &Leg, swap: &SwapSpecInputV2, account_infos: &'i
                 invoke_signed(instruction, account_infos, signer_seeds)?;
             }
         },
-        Venue::ReflectLending { .. } | Venue::ReflectBonds { .. } | Venue::ReflectRlp { .. } | Venue::ReflectWhitelabel { .. } => {
+        Venue::ReflectLending { .. }
+        | Venue::ReflectBonds { .. }
+        | Venue::ReflectRlp { .. }
+        | Venue::ReflectWhitelabel { .. }
+        | Venue::ReflectTrancherDeposit { .. }
+        | Venue::ReflectTrancherTaker { .. } => {
             reflect::build(&swap.venue, leg, account_infos)?.invoke_signed(account_infos, signer_seeds)?;
         },
     }

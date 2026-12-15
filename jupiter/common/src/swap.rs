@@ -187,4 +187,11 @@ pub enum Swap {
     // wire-stable - do not serialize across the handoff boundary.
     ReflectRlpDeposit,
     ReflectRlpSwap,
+
+    // PENDING Jupiter-side assignment (cross-org): Jupiter's closed program
+    // must mint real tags for trancher tier_deposit / rebalance_tier mode 2
+    // taker fills. Discriminants are NOT wire-stable - do not serialize
+    // across the handoff boundary.
+    ReflectTrancherDeposit,
+    ReflectTrancherTaker,
 }

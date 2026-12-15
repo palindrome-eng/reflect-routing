@@ -22,6 +22,8 @@ pub enum PoolProtocol {
     ReflectWhitelabel,
     /// Reflect rlp insurance pool: N-asset restake/swap against the LP token.
     ReflectRlp,
+    /// Reflect trancher multi-asset insurance tower: tier deposits + mode-2 taker fills.
+    ReflectTrancher,
 }
 
 impl Display for PoolProtocol {
@@ -39,6 +41,7 @@ impl From<PoolProtocol> for String {
             PoolProtocol::ReflectBonds => "ReflectBonds".to_string(),
             PoolProtocol::ReflectWhitelabel => "ReflectWhitelabel".to_string(),
             PoolProtocol::ReflectRlp => "ReflectRlp".to_string(),
+            PoolProtocol::ReflectTrancher => "ReflectTrancher".to_string(),
         }
     }
 }

@@ -1,0 +1,12 @@
+[package]
+name = "reflect-jupiter-trancher"
+version = "0.1.0"
+edition = "2021"
+description = "Reflect trancher multi-asset insurance tower as a Jupiter Amm, built on reflect-sdk."
+
+[dependencies]
+reflect-routing-core = { path = "../../core" }
+reflect-jupiter-common = { path = "../common" }
+reflect-sdk = { workspace = true }
+solana-sdk = "2.2"
+anyhow = "1"

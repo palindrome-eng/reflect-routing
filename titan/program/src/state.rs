@@ -13,6 +13,8 @@ pub enum Venue {
     ReflectBonds { min_out: u64 },
     ReflectRlp { min_out: u64 },
     ReflectWhitelabel { min_out: u64 },
+    ReflectTrancherDeposit { tier_number: u8, min_out: u64 },
+    ReflectTrancherTaker { tier_number: u8, source: u8, destination: u8, block_len: u8, min_out: u64 },
 }
 
 impl Venue {
@@ -20,7 +22,12 @@ impl Venue {
     pub fn min_out(&self) -> Option<u64> {
         match *self {
             Venue::RaydiumAmm => None,
-            Venue::ReflectLending { min_out } | Venue::ReflectBonds { min_out } | Venue::ReflectRlp { min_out } | Venue::ReflectWhitelabel { min_out } => Some(min_out),
+            Venue::ReflectLending { min_out }
+            | Venue::ReflectBonds { min_out }
+            | Venue::ReflectRlp { min_out }
+            | Venue::ReflectWhitelabel { min_out }
+            | Venue::ReflectTrancherDeposit { min_out, .. }
+            | Venue::ReflectTrancherTaker { min_out, .. } => Some(min_out),
         }
     }
 }
