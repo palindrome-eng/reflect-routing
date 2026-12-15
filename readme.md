@@ -1,70 +1,39 @@
 # reflect-routing
 
-Reflect Protocol AMM interface for integration with the Jupiter Router.
+Aggregator routing integrations for the Reflect protocol on Solana, built on [`reflect-sdk`](https://crates.io/crates/reflect-sdk).
 
-## Overview
+## Workspace Layout
 
-This crate provides an AMM implementation for Reflect Protocol that enables routing between stablecoins (USDC/USDT) and their yield-bearing receipt tokens (USDC+/USDT+) through Jupiter.
+One shared venue crate (`core`) plus one thin adapter crate per `(aggregator, product)` cell:
 
-**Supported Routes:**
-- USDC ↔ USDC+
-- USDT ↔ USDT+
-
-The implementation uses [`reflect-exchange-rates`](https://crates.io/crates/reflect-exchange-rates) to calculate exchange rates and dynamically fetch required accounts from multiple protocols (Drift, Kamino, Jupiter).
-
-## What is Reflect?
-
-Reflect is credibly-neutral stablecoin software, where the software consists of decentralised financial strategies executed and managed permissionlessly by programs on SVM, rather than managed by humans. Reflect then tokenises these strategies in the form of interest-bearing US Dollars (stablecoins).
+| Crate | Path | Role |
+|---|---|---|
+| `reflect-routing-core` | `core/` | Shared account plumbing, discovery, clock-cached settlement (`Settled<K>`), marginal pricing, and `reflect-sdk` delegation for every product venue (`LendingVenue`, `BondVenue`, `RlpVenue`, `WhitelabelVenue`). |
+| `reflect-jupiter-common` | `jupiter/common/` | Vendored Jupiter `Amm` trait (`jupiter-amm-interface` v0.6.1 shape on Solana 2.2) and unified `Swap` enum. |
+| `reflect-jupiter-{lending,bonds,rlp,whitelabel}` | `jupiter/<product>/` | Thin Jupiter `Amm` shims over `reflect-routing-core`. |
+| `reflect-titan-common` | `titan/common/` | Vendored Titan `TradingVenue` contract, bounds search, `swap_route_v3` leg builder, and LiteSVM parity harness. |
+| `reflect-titan-{lending,bonds,rlp,whitelabel}` | `titan/<product>/` | Thin Titan `TradingVenue` shims over `reflect-routing-core`. |
+| `reflect-titan-router` | `titan/program/` | Anchor 0.31 `titan-v3-venue-template` route program with Reflect venue CPI adapters under `TitanPda` custody. |
 
 ![Reflect Flow](image.png)
 
-## Usage
+## Listing Contracts
 
-The `ReflectAmm` struct implements the `Amm` trait and can be used with Jupiter's routing system:
+The Jupiter and Titan shims in `jupiter/*` and `titan/*` list one market per on-chain state account. The account's owner selects the deployment; each venue re-checks ownership against the fetched bytes.
 
-```rust
-use amm_reflect::ReflectAmm;
+- **lending** (`jupiter/lending`, `titan/lending`): market is a lending `StrategyController` PDA. Two-round discovery (`[controller, pool_registry]` → full venue set). Routes `deposit ↔ receipt` (`mint_lending` / `redeem_lending`).
+- **bonds** (`jupiter/bonds`, `titan/bonds`): market is an index `StrategyController` PDA. Two-round discovery (`[controller, asset_registry, multiocular, token_registry]` → full basket). Routes `asset → receipt` (mint), `receipt → asset` (redeem), and `asset → asset` (swap).
+- **rlp** (`jupiter/rlp`, `titan/rlp`): market is a `LiquidityPool` PDA. The lister supplies the pool's asset mints (`params.asset_mints` on Jupiter, `ReflectRlpVenue::new` on Titan) because the pool lists registry indices while `Asset` PDAs are keyed by mint. Every asset must be `Public` and banded (`FLAG_CHAIN_RESOLVED`). Routes are `asset → LP` (deposit) and `asset → asset` (swap when `Action::Swap` is `Role::Public`); `LP → asset` is the two-transaction cooldown withdrawal and never routes. Swap fee (`swap_fee_bps`, after price impact) is reported in the output mint; deposits charge none.
+- **whitelabel** (`jupiter/whitelabel`, `titan/whitelabel`): market is a `ProxyState` PDA. Three-round discovery (state → its `Asset` → vault, mints, and oracle legs). The asset must be active and its oracle chain resolved. Routes are `stablecoin ↔ branded` (wrap/unwrap); fee is reported as `0` because the crank folds it into pricing.
 
-let mut amm = ReflectAmm::new();
-amm.set_route_from_mints(&usdc_mint, &usdc_plus_mint)?;
-
-// Get accounts needed for quote
-let accounts = amm.get_accounts_to_update();
-
-// Update with account data
-amm.update(&account_map)?;
-
-// Get quote
-let quote = amm.quote(&QuoteParams {
-    amount: 1_000_000_000,
-    input_mint: usdc_mint,
-    output_mint: usdc_plus_mint,
-    swap_mode: SwapMode::ExactIn,
-})?;
-```
-
-## Development
+## Development & Verification
 
 ```bash
-# Run tests
-cargo test -- --nocapture
+# Run workspace unit + LiteSVM parity tests (offline, over committed mainnet fixtures)
+cargo test --workspace
+
+# Rebuild the Titan route program SBF binary
+cargo build-sbf --manifest-path titan/program/Cargo.toml
 ```
 
-Tests will skip gracefully if controller account data is unavailable or invalid.
-## Listing contract (rlp and whitelabel markets)
-
-The Jupiter and Titan shims in `jupiter/*` and `titan/*` list one market per account.
-The account's owner selects the deployment (mainnet or staging program id); the venue re-checks it against the fetched bytes.
-
-**rlp** (`jupiter/rlp`, `titan/rlp`): the market is a `LiquidityPool` PDA.
-The lister injects the pool's asset mints (`params.asset_mints` on Jupiter, the constructor on Titan): the pool lists registry indices and the `Asset` PDA is keyed by mint, so they cannot be read off the pool alone.
-The injected set must be exactly the pool's assets, or `load` fails and the market must be re-listed.
-Every asset must be `Public` and banded (`update_oracle` has set `FLAG_CHAIN_RESOLVED`).
-Routes are asset -> LP (deposit) and asset -> asset (swap); LP as input is the cooldown withdrawal and never routes.
-`Action::Swap` must be assigned `Role::Public` for asset -> asset routes to clear; on mainnet prod it is crank-only, so only deposits route there.
-The swap fee (`swap_fee_bps`, after price impact) is reported in the output mint; deposits charge none.
-
-**whitelabel** (`jupiter/whitelabel`, `titan/whitelabel`): the market is a `ProxyState` PDA.
-Discovery takes three rounds (state -> its `Asset` -> vault, mints and every oracle leg).
-The asset must be active and its oracle chain resolved, or `load` fails.
-Routes are stablecoin -> branded (wrap) and branded -> stablecoin (unwrap); the fee is always 0 because the crank folds it into pricing.
+All parity suites run hermetically against committed program dumps and account snapshots under `titan/<product>/tests/fixtures/`.
