@@ -2477,6 +2477,8 @@ dependencies = [
 [[package]]
 name = "reflect-sdk"
 version = "3.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5c8187c17f04280522f5fecc8891b9a3e37b3f87b73105db249fdc3c65283fcc"
 dependencies = [
  "anchor-lang",
  "solana-account",
